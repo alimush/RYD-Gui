@@ -33,7 +33,7 @@ function mapStatus(row) {
 
 async function fetchOrdersList(RepID, { nocache = false } = {}) {
   const rep = Number(RepID) || 0;
-  const cacheKey = `list_eshop_fields_v2_${rep}`;
+  const cacheKey = `list_doctype_total_v3_${rep}`;
   const now = Date.now();
 
   if (!nocache && listCache.has(cacheKey)) {
@@ -61,7 +61,10 @@ async function fetchOrdersList(RepID, { nocache = false } = {}) {
         S."U_CustomerEmail" AS "eshop_customer_email",
         S."U_ShippingAddressAddress" AS "eshop_shipping_address",
         S."U_ShippingAddressMobile" AS "eshop_shipping_mobile",
-        T0."DocTotal",
+        CASE
+          WHEN IFNULL(T0."DocTotalFC", 0) <> 0 THEN T0."DocTotalFC"
+          ELSE T0."DocTotal"
+        END AS "DocTotal",
         T0."DocCur" AS "DocCurrency",
         T0."DocStatus",
         T0."CANCELED",
@@ -92,7 +95,10 @@ async function fetchOrdersList(RepID, { nocache = false } = {}) {
         T0."DocDate",
         T0."CardCode",
         T0."CardName",
-        T0."DocTotal",
+        CASE
+          WHEN IFNULL(T0."DocTotalFC", 0) <> 0 THEN T0."DocTotalFC"
+          ELSE T0."DocTotal"
+        END AS "DocTotal",
         T0."DocCur" AS "DocCurrency",
         T0."DocStatus",
         T0."CANCELED",
