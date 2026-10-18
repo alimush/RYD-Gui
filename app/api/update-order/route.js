@@ -105,8 +105,12 @@ export async function POST(req) {
 
     // جلب الأوردر الحالي فقط حتى نتحقق من LineNum
     const orderData = await fetchOrder(docEntry, cookies);
-    const sapLineNums = new Set(
-      (orderData.DocumentLines || []).map((l) => Number(l.LineNum))
+    const sapLines = orderData.DocumentLines || [];
+    const sapLineNums = new Set(sapLines.map((l) => Number(l.LineNum)));
+    const openSapLineNums = new Set(
+      sapLines
+        .filter((l) => String(l.LineStatus || "O").toUpperCase() !== "C")
+        .map((l) => Number(l.LineNum))
     );
 
     const incoming = updatedLines.map(normalizeIncomingLine);
@@ -181,6 +185,7 @@ export async function POST(req) {
 
       updatesMap.set(lineNum, {
         LineNum: lineNum,
+        ItemCode: ln.ItemCode || undefined,
         Quantity: ln.Quantity,
         UnitPrice: ln.UnitPrice,
         DiscountPercent: ln.DiscountPercent,
@@ -192,6 +197,22 @@ export async function POST(req) {
     const updateLines = Array.from(updatesMap.values());
     const insertLines = Array.from(insertsMap.values());
 
+    // أسطر مفتوحة كانت في SAP وانحذفت من الواجهة
+    const keptLineNums = new Set(updateLines.map((l) => Number(l.LineNum)));
+    const deletedLineNums = [...openSapLineNums].filter(
+      (n) => !keptLineNums.has(n)
+    );
+    const hasDeletes = deletedLineNums.length > 0;
+
+    // لا نسمح بحذف كل أسطر الأمر
+    if (hasDeletes && updateLines.length + insertLines.length === 0) {
+      await sapLogout(cookies);
+      return NextResponse.json(
+        { error: "❌ لا يمكن حذف كل المواد من أمر البيع" },
+        { status: 400 }
+      );
+    }
+
     // ✅ Header updates (اختياري) بدون حالة
     const headerPatch = {};
     if (headerUpdates && typeof headerUpdates === "object") {
@@ -201,24 +222,53 @@ export async function POST(req) {
       }
     }
 
-    if (!updateLines.length && !insertLines.length && !Object.keys(headerPatch).length) {
+    if (
+      !updateLines.length &&
+      !insertLines.length &&
+      !hasDeletes &&
+      !Object.keys(headerPatch).length
+    ) {
       await sapLogout(cookies);
       return NextResponse.json({ success: true, message: "✅ لا يوجد تغييرات" });
     }
 
+    // عند الحذف: ReplaceCollections حتى SAP يحذف الأسطر غير المرسلة
+    // مع الإبقاء على الأسطر المغلقة كما هي
+    const closedLines = hasDeletes
+      ? sapLines
+          .filter((l) => String(l.LineStatus || "O").toUpperCase() === "C")
+          .map((l) => ({
+            LineNum: Number(l.LineNum),
+            ItemCode: l.ItemCode,
+            Quantity: num(l.Quantity),
+            UnitPrice: num(l.UnitPrice),
+            DiscountPercent: num(l.DiscountPercent),
+            WarehouseCode: str(l.WarehouseCode) || undefined,
+            FreeText: str(l.FreeText),
+          }))
+      : [];
+
     const patchBody = {
       ...headerPatch,
-      DocumentLines: [...updateLines, ...insertLines],
+      DocumentLines: [...updateLines, ...insertLines, ...closedLines],
     };
 
-    // 🔥 هذا الهيدر مهم حتى ما يستبدل كل السطور
+    console.log("✅ UPDATE-ORDER patch", {
+      docEntry,
+      updates: updateLines.length,
+      inserts: insertLines.length,
+      deletes: deletedLineNums,
+      replace: hasDeletes,
+    });
+
     const patchRes = await fetch(`${SAP_BASE_URL}/Orders(${docEntry})`, {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
         Cookie: cookies,
         Prefer: "return-content",
-        "B1S-ReplaceCollectionsOnPatch": "false",
+        // true فقط عند حذف أسطر، وإلا false حتى لا نستبدل المجموعة عبثاً
+        "B1S-ReplaceCollectionsOnPatch": hasDeletes ? "true" : "false",
       },
       body: JSON.stringify(patchBody),
       agent,
