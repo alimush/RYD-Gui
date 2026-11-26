@@ -13,8 +13,11 @@ import {
 } from "react-icons/fi";
 import toast, { Toaster } from "react-hot-toast";
 import { Listbox, Transition } from "@headlessui/react";
+import { canCreateCustomer } from "@/app/utils/permissions";
 
 export default function CreateCustomerPage() {
+  // null = لسه ما تحققنا، true/false = نتيجة الصلاحية
+  const [allowed, setAllowed] = useState(null);
   const [territories, setTerritories] = useState([]);
   const [selectedTerritory, setSelectedTerritory] = useState(null);
   const [form, setForm] = useState({
@@ -27,6 +30,15 @@ export default function CreateCustomerPage() {
 
   // 🟢 تحميل قائمة المناطق من API
   useEffect(() => {
+    // 🔐 إنشاء زبون مسموح فقط لقسمي Projects و Outdoor
+    let user = null;
+    try {
+      user = JSON.parse(localStorage.getItem("user"));
+    } catch {}
+    const ok = canCreateCustomer(user?.department);
+    setAllowed(ok);
+    if (!ok) return;
+
     async function fetchTerritories() {
       try {
         const res = await fetch("/api/territories");
@@ -116,6 +128,27 @@ export default function CreateCustomerPage() {
       setLoading(false);
     }
   };
+
+  if (allowed === null) return null;
+
+  if (!allowed) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 flex items-center justify-center p-6">
+        <div className="bg-white shadow-2xl rounded-3xl p-8 w-full max-w-lg border border-gray-200 text-center">
+          <h1 className="text-2xl font-bold text-[#2f3a47] mb-3">🚫 لا توجد صلاحية</h1>
+          <p className="text-gray-600 mb-6">
+            إنشاء زبون جديد متاح فقط لقسمي Projects و Outdoor.
+          </p>
+          <button
+            onClick={() => (window.location.href = "/sales-order")}
+            className="px-6 py-2 rounded-xl text-white font-semibold bg-[#2f3a47] hover:bg-[#1e2832]"
+          >
+            الرجوع إلى أوامر البيع
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 via-gray-100 to-gray-200 flex items-center justify-center p-6">

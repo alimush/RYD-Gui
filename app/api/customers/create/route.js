@@ -2,8 +2,41 @@ process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 
 import { NextResponse } from "next/server";
 import axios from "axios";
+import sql from "mssql";
+import { canCreateCustomer } from "@/app/utils/permissions";
 
 const SAP_BASE_URL = "https://hanab1:50000/b1s/v1";
+
+const MSSQL_CONFIG = {
+  user: "sa",
+  password: "M@mm1234",
+  server: "172.30.30.237",
+  database: "master",
+  options: {
+    encrypt: false,
+    trustServerCertificate: true,
+  },
+};
+
+// 🔎 جلب قسم المستخدم من SQL حسب بيانات SAP (حتى ما نعتمد على المتصفح)
+async function getUserDepartment(sapUser, sapPass) {
+  const pool = await sql.connect(MSSQL_CONFIG);
+  try {
+    const result = await pool
+      .request()
+      .input("sapUser", sql.VarChar, String(sapUser).trim())
+      .input("sapPass", sql.VarChar, String(sapPass).trim())
+      .query(`
+        SELECT TOP 1 [department]
+        FROM [master].[dbo].[SaleOrderLogin]
+        WHERE LTRIM(RTRIM([sapuser])) = @sapUser
+          AND LTRIM(RTRIM([sappass])) = @sapPass
+      `);
+    return result.recordset?.[0]?.department ?? null;
+  } finally {
+    await pool.close();
+  }
+}
 
 export async function POST(req) {
   try {
@@ -12,6 +45,15 @@ export async function POST(req) {
 
     if (!CardName || !sapUser || !sapPass)
       return NextResponse.json({ error: "❌ Missing required fields" }, { status: 400 });
+
+    // 🔐 إنشاء زبون مسموح فقط لقسمي Projects و Outdoor
+    const department = await getUserDepartment(sapUser, sapPass);
+    if (!canCreateCustomer(department)) {
+      return NextResponse.json(
+        { error: "🚫 ليس لديك صلاحية إنشاء زبون جديد (مسموح لقسمي Projects و Outdoor فقط)" },
+        { status: 403 }
+      );
+    }
 
     // ✅ نخلي SAP يولّد الكود حسب السلسلة (Series)
     const bpData = {

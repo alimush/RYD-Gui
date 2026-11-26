@@ -22,6 +22,7 @@ import { Listbox, Transition } from "@headlessui/react";
 import { FiHome, FiPackage, FiCheck } from "react-icons/fi";
 import { Fragment } from "react";
 import { FaMoneyBills } from "react-icons/fa6";
+import { canCreateCustomer } from "@/app/utils/permissions";
 
 /* ========== بيانات المواد ========== */
 
@@ -95,6 +96,7 @@ const [discFromSAP, setDiscFromSAP] = useState(0);
 const [currency, setCurrency] = useState("IQD");
 const [isProject, setIsProject] = useState(false);
 const [userMaxDiscount, setUserMaxDiscount] = useState(0);
+const [canCreateNewCustomer, setCanCreateNewCustomer] = useState(false);
 useEffect(() => {
   const user = JSON.parse(localStorage.getItem("user"));
   const mode = localStorage.getItem("mode");
@@ -102,6 +104,7 @@ useEffect(() => {
   if (!user) return;
 
   setUserMaxDiscount(Number(user.dis) || 0); // 🟢 خصم المندوب
+  setCanCreateNewCustomer(canCreateCustomer(user.department)); // 🔐 Projects و Outdoor فقط
 
   if (mode === "select-sale-order") {
     setIsProject(true);
@@ -674,8 +677,10 @@ const totalsByCurrency = useMemo(() => {
             </button>
           </motion.li>
         ))
+      ) : !canCreateNewCustomer ? (
+        <li className="px-4 py-3 text-sm text-gray-500">لا توجد نتائج</li>
       ) : (
-        // 🆕 لا توجد نتائج → أضف خيار إنشاء زبون جديد
+        // 🆕 لا توجد نتائج → أضف خيار إنشاء زبون جديد (Projects و Outdoor فقط)
         <motion.li
           whileHover={{ scale: 1.02 }}
           className="flex items-center justify-between px-4 py-3 text-[#2f3a47] font-medium hover:bg-gray-100 cursor-pointer"
