@@ -13,7 +13,7 @@ import {
 } from "react-icons/fi";
 import toast, { Toaster } from "react-hot-toast";
 import { Listbox, Transition } from "@headlessui/react";
-import { canCreateCustomer } from "@/app/utils/permissions";
+import { canCreateCustomer, CREATE_CUSTOMER_DENIED_MESSAGE } from "@/app/utils/permissions";
 
 export default function CreateCustomerPage() {
   // null = لسه ما تحققنا، true/false = نتيجة الصلاحية
@@ -30,12 +30,12 @@ export default function CreateCustomerPage() {
 
   // 🟢 تحميل قائمة المناطق من API
   useEffect(() => {
-    // 🔐 إنشاء زبون مسموح فقط لقسمي Projects و Outdoor
+    // 🔐 إنشاء زبون مسموح فقط لمستخدمي SAP: KaOutSale و CRM2
     let user = null;
     try {
       user = JSON.parse(localStorage.getItem("user"));
     } catch {}
-    const ok = canCreateCustomer(user?.department);
+    const ok = canCreateCustomer(user?.sapUser);
     setAllowed(ok);
     if (!ok) return;
 
@@ -137,7 +137,7 @@ export default function CreateCustomerPage() {
         <div className="bg-white shadow-2xl rounded-3xl p-8 w-full max-w-lg border border-gray-200 text-center">
           <h1 className="text-2xl font-bold text-[#2f3a47] mb-3">🚫 لا توجد صلاحية</h1>
           <p className="text-gray-600 mb-6">
-            إنشاء زبون جديد متاح فقط لقسمي Projects و Outdoor.
+            {CREATE_CUSTOMER_DENIED_MESSAGE}
           </p>
           <button
             onClick={() => (window.location.href = "/sales-order")}

@@ -104,7 +104,7 @@ useEffect(() => {
   if (!user) return;
 
   setUserMaxDiscount(Number(user.dis) || 0); // 🟢 خصم المندوب
-  setCanCreateNewCustomer(canCreateCustomer(user.department)); // 🔐 Projects و Outdoor فقط
+  setCanCreateNewCustomer(canCreateCustomer(user.sapUser)); // 🔐 KaOutSale و CRM2 فقط
 
   if (mode === "select-sale-order") {
     setIsProject(true);
@@ -680,7 +680,7 @@ const totalsByCurrency = useMemo(() => {
       ) : !canCreateNewCustomer ? (
         <li className="px-4 py-3 text-sm text-gray-500">لا توجد نتائج</li>
       ) : (
-        // 🆕 لا توجد نتائج → أضف خيار إنشاء زبون جديد (Projects و Outdoor فقط)
+        // 🆕 لا توجد نتائج → أضف خيار إنشاء زبون جديد (KaOutSale و CRM2 فقط)
         <motion.li
           whileHover={{ scale: 1.02 }}
           className="flex items-center justify-between px-4 py-3 text-[#2f3a47] font-medium hover:bg-gray-100 cursor-pointer"

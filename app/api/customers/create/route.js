@@ -3,7 +3,10 @@ process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 import { NextResponse } from "next/server";
 import axios from "axios";
 import sql from "mssql";
-import { canCreateCustomer } from "@/app/utils/permissions";
+import {
+  canCreateCustomer,
+  CREATE_CUSTOMER_DENIED_MESSAGE,
+} from "@/app/utils/permissions";
 
 const SAP_BASE_URL = "https://hanab1:50000/b1s/v1";
 
@@ -18,8 +21,9 @@ const MSSQL_CONFIG = {
   },
 };
 
-// 🔎 جلب قسم المستخدم من SQL حسب بيانات SAP (حتى ما نعتمد على المتصفح)
-async function getUserDepartment(sapUser, sapPass) {
+// 🔎 التحقق من هوية المستخدم الفعلية من SQL حسب بيانات SAP (حتى ما نعتمد على المتصفح)
+// يرجّع اسم مستخدم SAP المسجّل، أو null إذا البيانات غير صحيحة
+async function getVerifiedSapUser(sapUser, sapPass) {
   const pool = await sql.connect(MSSQL_CONFIG);
   try {
     const result = await pool
@@ -27,12 +31,12 @@ async function getUserDepartment(sapUser, sapPass) {
       .input("sapUser", sql.VarChar, String(sapUser).trim())
       .input("sapPass", sql.VarChar, String(sapPass).trim())
       .query(`
-        SELECT TOP 1 [department]
+        SELECT TOP 1 [sapuser]
         FROM [master].[dbo].[SaleOrderLogin]
         WHERE LTRIM(RTRIM([sapuser])) = @sapUser
           AND LTRIM(RTRIM([sappass])) = @sapPass
       `);
-    return result.recordset?.[0]?.department ?? null;
+    return result.recordset?.[0]?.sapuser?.trim() ?? null;
   } finally {
     await pool.close();
   }
@@ -46,11 +50,11 @@ export async function POST(req) {
     if (!CardName || !sapUser || !sapPass)
       return NextResponse.json({ error: "❌ Missing required fields" }, { status: 400 });
 
-    // 🔐 إنشاء زبون مسموح فقط لقسمي Projects و Outdoor
-    const department = await getUserDepartment(sapUser, sapPass);
-    if (!canCreateCustomer(department)) {
+    // 🔐 إنشاء زبون مسموح فقط لمستخدمي SAP: KaOutSale و CRM2
+    const verifiedUser = await getVerifiedSapUser(sapUser, sapPass);
+    if (!canCreateCustomer(verifiedUser)) {
       return NextResponse.json(
-        { error: "🚫 ليس لديك صلاحية إنشاء زبون جديد (مسموح لقسمي Projects و Outdoor فقط)" },
+        { error: CREATE_CUSTOMER_DENIED_MESSAGE },
         { status: 403 }
       );
     }
