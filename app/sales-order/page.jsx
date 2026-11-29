@@ -14,7 +14,7 @@ import {
   ,
   FiPercent,
   FiCreditCard,FiUser, FiPhone ,FiChevronDown , FiCpu, FiTag , FiHash , FiSettings ,FiFileText 
-} from "react-icons/fi";33
+} from "react-icons/fi";
 import { MdOutlineDiscount } from "react-icons/md";
 import toast, { Toaster } from "react-hot-toast";
 import * as XLSX from "xlsx";

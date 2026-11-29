@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# separate output folders (dev / previous build backup)
+/.next-dev/
+/.next-prev/
