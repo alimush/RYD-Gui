@@ -13,7 +13,7 @@ import {
 } from "react-icons/fi";
 import toast, { Toaster } from "react-hot-toast";
 import { Listbox, Transition } from "@headlessui/react";
-import { canCreateCustomer, CREATE_CUSTOMER_DENIED_MESSAGE } from "@/app/utils/permissions";
+import { fetchCanCreateCustomer, CREATE_CUSTOMER_DENIED_MESSAGE } from "@/app/utils/permissions";
 
 export default function CreateCustomerPage() {
   // null = لسه ما تحققنا، true/false = نتيجة الصلاحية
@@ -30,14 +30,11 @@ export default function CreateCustomerPage() {
 
   // 🟢 تحميل قائمة المناطق من API
   useEffect(() => {
-    // 🔐 إنشاء زبون مسموح فقط لمستخدمي SAP: KaOutSale و CRM2
+    // 🔐 مندوبو قسمي Project و Outdoor ممنوعون من إنشاء زبون (الفحص على السيرفر)
     let user = null;
     try {
       user = JSON.parse(localStorage.getItem("user"));
     } catch {}
-    const ok = canCreateCustomer(user?.sapUser);
-    setAllowed(ok);
-    if (!ok) return;
 
     async function fetchTerritories() {
       try {
@@ -55,7 +52,10 @@ export default function CreateCustomerPage() {
         toast.error("فشل تحميل المناطق من SAP");
       }
     }
-    fetchTerritories();
+    fetchCanCreateCustomer(user).then((ok) => {
+      setAllowed(ok);
+      if (ok) fetchTerritories();
+    });
   
 
     // ✅ إذا كان هناك اسم زبون جديد محفوظ من صفحة البحث
@@ -94,6 +94,7 @@ export default function CreateCustomerPage() {
         Territory: selectedTerritory?.ID,
         sapUser: user.sapUser,
         sapPass: user.sapPass,
+        RepID: user.RepID,
       };
 
       const res = await fetch("/api/customers/create", {

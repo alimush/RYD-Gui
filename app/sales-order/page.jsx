@@ -22,7 +22,7 @@ import { Listbox, Transition } from "@headlessui/react";
 import { FiHome, FiPackage, FiCheck } from "react-icons/fi";
 import { Fragment } from "react";
 import { FaMoneyBills } from "react-icons/fa6";
-import { canCreateCustomer } from "@/app/utils/permissions";
+import { fetchCanCreateCustomer } from "@/app/utils/permissions";
 
 /* ========== بيانات المواد ========== */
 
@@ -104,7 +104,7 @@ useEffect(() => {
   if (!user) return;
 
   setUserMaxDiscount(Number(user.dis) || 0); // 🟢 خصم المندوب
-  setCanCreateNewCustomer(canCreateCustomer(user.sapUser)); // 🔐 KaOutSale و CRM2 فقط
+  fetchCanCreateCustomer(user).then(setCanCreateNewCustomer); // 🔐 Project و Outdoor ممنوعون
 
   if (mode === "select-sale-order") {
     setIsProject(true);
@@ -680,7 +680,7 @@ const totalsByCurrency = useMemo(() => {
       ) : !canCreateNewCustomer ? (
         <li className="px-4 py-3 text-sm text-gray-500">لا توجد نتائج</li>
       ) : (
-        // 🆕 لا توجد نتائج → أضف خيار إنشاء زبون جديد (KaOutSale و CRM2 فقط)
+        // 🆕 لا توجد نتائج → أضف خيار إنشاء زبون جديد (غير متاح لقسمي Project و Outdoor)
         <motion.li
           whileHover={{ scale: 1.02 }}
           className="flex items-center justify-between px-4 py-3 text-[#2f3a47] font-medium hover:bg-gray-100 cursor-pointer"
